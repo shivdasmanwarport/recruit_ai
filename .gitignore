@@ -10,3 +10,4 @@ wheels/
 .venv
 .env
 src/recruit_ai/data
+data
