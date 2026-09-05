@@ -24,9 +24,6 @@ def create_resume_chunks(
         normalized_text = normalize_text(
             resume["text"]
         )
-        if(resumes[-1]):
-            print("Actual Resume Text: ", resumes[-1]["text"])
-            print("Normalized Resume Text: ", normalized_text)
 
         # Skip empty resumes
         if not normalized_text:
