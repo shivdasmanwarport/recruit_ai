@@ -1,9 +1,37 @@
-import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parents[2] / "data" / "recruit_ai.db"
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
-def get_connection():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return sqlite3.connect(DB_PATH)
+# recruit_ai/
+BASE_DIR = Path(__file__).resolve().parents[4]
+
+DATABASE_PATH = BASE_DIR / "data" / "recruit_ai.db"
+
+DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+
+
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False},
+)
+
+
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine,
+)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def init_db():
+    from recruit_ai.app.db.models import Candidate
+
+    Base.metadata.create_all(bind=engine)
