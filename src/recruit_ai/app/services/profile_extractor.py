@@ -23,6 +23,8 @@ The JSON must contain:
     "location": "",
     "current_role": "",
     "years_of_experience": 0,
+    "github_username": "",
+    "linkedin_url": "",
     "skills": [],
     "education": [],
     "experience": [],
