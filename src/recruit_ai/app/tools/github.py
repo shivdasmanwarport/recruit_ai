@@ -1,6 +1,9 @@
+import os
 import requests
 from langchain_core.tools import tool
+from dotenv import load_dotenv
 
+load_dotenv()
 
 GITHUB_API_BASE = "https://api.github.com"
 
@@ -13,16 +16,30 @@ def get_github_user(username: str) -> dict:
     repositories, followers, or public GitHub presence.
     """
 
+    headers = {
+        "Accept": "application/vnd.github+json"
+    }
+
+    github_token = os.getenv("GITHUB_TOKEN")
+
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+
     url = f"{GITHUB_API_BASE}/users/{username}"
 
     response = requests.get(
         url,
+        headers=headers,
         timeout=10,
     )
 
     if response.status_code == 404:
+        raise ValueError(f"GitHub user not found: {username}")
+
+    if response.status_code == 403:
         raise ValueError(
-            f"GitHub user not found: {username}"
+            "GitHub API rate limit exceeded. "
+            "Configure GITHUB_TOKEN in the environment."
         )
 
     response.raise_for_status()
