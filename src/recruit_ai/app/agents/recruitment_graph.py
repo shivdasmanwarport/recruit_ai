@@ -1,10 +1,15 @@
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import HumanMessage
 
+import sqlite3
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+
 from recruit_ai.app.agents.supervisor import (
     RecruiterState,
     supervisor,
 )
+
 
 from recruit_ai.app.agents.research_agent import research_graph
 from recruit_ai.app.agents.resume_agent import resume_agent as run_resume_agent
@@ -34,7 +39,7 @@ def run_resume(state: RecruiterState):
 
         answer = run_resume_agent(
             candidate_profile=workspace["profile"],
-            question=question,
+            messages=state["messages"],
         )
 
         return {
@@ -145,4 +150,13 @@ graph.add_edge("resume_agent", END)
 graph.add_edge("research_agent", END)
 graph.add_edge("action_agent", END)
 
-recruitment_graph = graph.compile()
+conn = sqlite3.connect(
+    "data/recruit_ai_checkpoints.db",
+    check_same_thread=False,
+)
+
+memory = SqliteSaver(conn)
+
+recruitment_graph = graph.compile(
+    checkpointer=memory
+)
