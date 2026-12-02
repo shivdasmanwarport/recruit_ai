@@ -1,166 +1,193 @@
 # Recruit-AI
 
-Recruit-AI is an agentic recruitment platform for working with candidate resumes and profiles. It combines resume search, shortlist management, and candidate-specific research/chat flows backed by FastAPI, SQLite, Chroma, and Azure OpenAI.
+Recruit-AI is a recruiter workspace for finding candidates in a resume collection, evaluating their profiles, organizing role-specific shortlists, researching public profiles, and preparing candidate emails. It includes a React web app, a FastAPI backend, and an MCP server for AI clients.
 
-## What It Does
+## Features
 
-- Searches resumes in `data/resumes` using hybrid retrieval and reranking.
-- Stores shortlisted candidates in a local SQLite database.
-- Exposes candidate workspace, chat, and research endpoints for recruiter workflows.
-- Uses Azure OpenAI for LLM and embedding calls.
-- Integrates optional GitHub and LeetCode research tools for candidate enrichment.
+- **Resume search:** Search in natural language. Hybrid semantic and keyword retrieval combines results with reciprocal-rank fusion, then reranks candidates by relevance. Search returns ranked resume excerpts and supports up to 20 results.
+- **Resume formats:** Load PDF, DOCX, DOC, and TXT resumes from `src/recruit_ai/data/resumes`.
+- **Roles and shortlists:** Create hiring roles and maintain a separate shortlist for each. Add one candidate or all search results, switch between roles, and open shortlisted profiles.
+- **Candidate profiles:** Extract and cache structured candidate details, including contact information, skills, experience, projects, education, and certifications. The workspace also displays the original resume filename and profile links when available.
+- **Candidate chat:** Ask questions grounded in the structured candidate profile. Chat history is saved per candidate.
+- **Candidate research:** Ask questions that use public GitHub, LeetCode, and LinkedIn information when those integrations are available. Research history is saved separately from chat history.
+- **Email drafting and delivery:** Draft interview, clarification, follow-up, rejection, or other emails with AI, or write them manually. Review and edit the recipient, subject, and body before sending through SMTP.
+- **Interview scheduling:** Optionally create a Google Meet link and Google Calendar invitation as part of an interview email.
+- **MCP tools and prompts:** Make candidate search, profile lookup, role management, public-profile research, and approval-gated email sending available to compatible AI clients.
 
-## Project Layout
+## How It Fits Together
 
-- `src/recruit_ai/app/main.py` - FastAPI application entrypoint.
-- `src/recruit_ai/app/mcp_server.py` - MCP server exposing the recruiting tools to AI clients.
-- `src/recruit_ai/app/api/routes/` - HTTP routes for search, shortlist, and candidate workflows.
-- `src/recruit_ai/app/services/` - Business logic for search, workspace, chat, and research.
-- `src/recruit_ai/app/agents/` - Supervisor and specialist agent graph components.
-- `src/recruit_ai/app/rag/` - Resume ingestion, embeddings, retrieval, and reranking.
-- `src/recruit_ai/app/db/` - SQLite database setup and SQLAlchemy models.
-- `frontend/` - React and Vite user interface that proxies API calls to the backend.
-- `data/` - Runtime data, including resumes, GitHub profile exports, Chroma storage, and the SQLite database.
+- `frontend/` - React 19 and Vite recruiter interface.
+- `src/recruit_ai/app/main.py` - FastAPI application and health endpoints.
+- `src/recruit_ai/app/api/routes/` - Search, role, shortlist, and candidate APIs.
+- `src/recruit_ai/app/services/` - Search, candidate workspace, chat, research, email, and role workflows.
+- `src/recruit_ai/app/agents/` - LangGraph supervisor and specialist agent components.
+- `src/recruit_ai/app/rag/` - Resume extraction, chunking, embeddings, hybrid retrieval, and reranking.
+- `src/recruit_ai/app/mcp_server.py` - MCP tools and prompts for AI clients.
+- `src/recruit_ai/app/db/` - SQLAlchemy models and SQLite initialization.
+
+Runtime data is stored locally. Resumes and Chroma persistence are under `src/recruit_ai/data/`; the SQLite application database is `data/recruit_ai.db` at the repository root. The database tables are initialized when the API starts.
 
 ## Requirements
 
-- Python 3.14 or newer.
-- Node.js 20.19 or newer for the frontend.
-- An Azure OpenAI resource with chat and embedding deployments.
-- A GitHub token if you want the GitHub integration to work.
-- Resume files placed in `data/resumes`.
+- Python 3.14 or newer and [uv](https://docs.astral.sh/uv/).
+- Node.js 20.19 or newer and npm for the web app.
+- An Azure OpenAI-compatible endpoint with chat and embedding deployments.
+- Resume files in `src/recruit_ai/data/resumes`.
+- Optional credentials for GitHub, LinkedIn profile lookup, SMTP email, and Google Calendar/Meet.
 
-## Environment Variables
+## Configuration
 
-Create a `.env` file in the repository root with the values your environment needs:
+Create a `.env` file in the repository root. The Azure OpenAI values are required by the LLM and embedding features:
 
-- `AZURE_OPENAI_API_KEY`
-- `AZURE_OPENAI_ENDPOINT`
-- `AZURE_OPENAI_API_VERSION`
-- `AZURE_OPENAI_CHAT_DEPLOYMENT`
-- `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`
-- `GITHUB_TOKEN` (optional, for GitHub research tools)
-- `PDL_API_KEY` (optional, for the LinkedIn lookup in Research; a [People Data Labs](https://www.peopledatalabs.com) key. LinkedIn blocks direct access, so profiles are fetched from this licensed provider; without a key Research shows the resume's LinkedIn URL only)
-- `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` (required to send interview emails; `SMTP_STARTTLS=false` disables STARTTLS, port 465 uses SSL)
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_ID` (default `primary`) (optional, for Google Meet links and calendar invites; see below)
+```dotenv
+AZURE_OPENAI_API_KEY=
+AZURE_OPENAI_ENDPOINT=
+AZURE_OPENAI_CHAT_DEPLOYMENT=
+AZURE_OPENAI_EMBEDDING_DEPLOYMENT=
+```
 
-### Google Meet and calendar invites
+Optional integrations:
 
-For video interviews, Recruit-AI creates a Google Calendar event with a Google Meet link and invites the candidate. Google emails them the invitation, it appears on their Google Calendar, and the Meet link is also placed in your email.
+```dotenv
+# GitHub public-profile enrichment; improves API rate limits
+GITHUB_TOKEN=
 
-1. In [Google Cloud Console](https://console.cloud.google.com), enable the **Google Calendar API**, configure the OAuth consent screen, and create an **OAuth client ID of type Desktop app**.
-2. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-3. Run `uv run python -m recruit_ai.app.tools.google_auth`, sign in with the Google account that should host the interviews, and copy the printed `GOOGLE_REFRESH_TOKEN=...` line into `.env`.
+# LinkedIn lookup through People Data Labs
+PDL_API_KEY=
+
+# Outbound email; SMTP_FROM falls back to SMTP_USERNAME
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_FROM=
+# Set false to disable STARTTLS; port 465 uses SSL
+SMTP_STARTTLS=true
+
+# Google Calendar and Meet interview invites
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REFRESH_TOKEN=
+GOOGLE_CALENDAR_ID=primary
+```
+
+LinkedIn blocks direct automated access, so profile enrichment uses a licensed [People Data Labs](https://www.peopledatalabs.com/) API key. Without `PDL_API_KEY`, the candidate's LinkedIn URL remains available, but profile lookup is unavailable. GitHub and LeetCode research use public profile data; `GITHUB_TOKEN` is optional and helps avoid unauthenticated API rate limits.
+
+### Connect Google Calendar
+
+1. In [Google Cloud Console](https://console.cloud.google.com), enable the Google Calendar API, configure the OAuth consent screen, and create an OAuth client ID for a Desktop app.
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
+3. Run `uv run python -m recruit_ai.app.tools.google_auth`, sign in with the account that will host interviews, and add the printed `GOOGLE_REFRESH_TOKEN` to `.env`.
 4. Restart the API.
 
-The event is created on the signed-in account's calendar, so that account is the organizer. Without these settings, interviews can still be emailed with a link you provide yourself.
+The connected account owns the event and is its organizer. When an interview email is sent with scheduling enabled, Recruit-AI creates the Meet event and Google sends the candidate a calendar invitation. Without Calendar configuration, send an email without the generated invite or provide a meeting link in the email body.
 
-## Setup
+## Run Locally
 
-Install the base project dependencies with `uv`, then add the runtime packages used by the app if they are not already present in your environment.
+1. Install the project dependencies and add the API server/runtime packages if they are not already available:
 
-```bash
-uv sync
-uv add python-dotenv uvicorn
-```
+   ```bash
+   uv sync
+   uv add python-dotenv uvicorn
+   ```
 
-1. Create a `.env` file and populate the Azure OpenAI values listed above.
+2. Create `.env` with the required Azure OpenAI settings and place supported resume files in `src/recruit_ai/data/resumes`.
 
-2. Add resume documents to `data/resumes`.
+3. Build the Chroma resume index. Run this from `src/recruit_ai` because the ingestion module reads `data/resumes` relative to its working directory:
 
-3. Initialize the local SQLite database.
+   ```bash
+   cd src/recruit_ai
+   uv run --project ../.. python -m recruit_ai.app.rag.vectorstore
+   cd ../..
+   ```
 
-```bash
-uv run python -m recruit_ai.app.db.init_db
-```
+   Run the ingestion command again when adding new resumes. Existing candidate IDs are skipped by the current ingestion routine.
 
-4. Start the API with an ASGI server.
+4. Start the API from the repository root:
 
-```bash
-uv run uvicorn recruit_ai.app.main:app --reload
-```
+   ```bash
+   uv run uvicorn recruit_ai.app.main:app --reload
+   ```
 
-The app creates `data/recruit_ai.db` automatically when the database layer is initialized, and Chroma persistence is stored under `data/chroma`.
+5. In another terminal, start the frontend:
 
-### Run the Frontend
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-Start the backend first. The frontend proxies `/search`, `/shortlist`, `/candidates`, and `/health` to `http://127.0.0.1:8000`.
+Open http://localhost:5173. The Vite development server proxies API requests to `http://127.0.0.1:8000`. The API is also available at http://127.0.0.1:8000, with interactive documentation at http://127.0.0.1:8000/docs.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Frontend scripts:
 
-Open http://localhost:5173. Other scripts:
-
-- `npm run build` - Type-check and create a production build.
+- `npm run build` - Type-check and create the production build.
 - `npm run preview` - Serve the production build locally.
 
-## MCP Server
+## Web App Workflows
 
-Recruit-AI ships an [MCP](https://modelcontextprotocol.io) server, so AI clients such as VS Code Copilot (agent mode) or Claude Desktop can search candidates, read profiles, manage role shortlists and email candidates. It uses the same database, resumes and `.env` as the API, and works from any working directory.
+1. Create or select a role in the role switcher.
+2. Search with a natural-language description of the candidate you're looking for, then open a result to inspect its profile.
+3. Shortlist individual candidates or all unshortlisted search results for the active role.
+4. In a candidate workspace, use **Chat** for profile questions, **Research** for public-profile comparisons, and **Email** to draft or compose a message.
+5. Review and edit the email before sending. For interview invites, choose a date, duration, and time zone; Google Meet and Calendar are optional.
 
-| Tool | What it does |
-| --- | --- |
-| `search_candidates` | Hybrid search and reranking over the resumes |
-| `get_candidate_profile` | Structured profile (extracted on first use, then cached) |
-| `get_resume_text` | Raw resume text |
-| `list_roles`, `create_role` | Manage the roles being hired for |
-| `get_role_shortlist`, `shortlist_candidates` | Per-role shortlists |
-| `get_github_profile`, `get_leetcode_profile`, `get_linkedin_profile` | Public coding profiles and LinkedIn (via a data provider, needs `PDL_API_KEY`) |
-| `send_email_to_candidate` | Emails a candidate about anything (interview, clarification, follow-up, rejection). Previews first, sends only with `confirm=true`. For video interviews it also creates a Google Meet link and a Google Calendar invite |
+## REST API
 
-It also provides three prompts: `screen_candidates_for_role`, `schedule_interview` and `email_candidate`.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/` | API status message |
+| `GET` | `/health` | Health check |
+| `POST` | `/search` | Search resumes with `query` and optional `top_k` |
+| `GET` | `/roles` | List roles |
+| `POST` | `/roles` | Create a role |
+| `GET` | `/shortlist?role_id={id}` | List one role's shortlist |
+| `POST` | `/shortlist` | Add candidates to a role's shortlist |
+| `GET` | `/candidates/{candidate_id}` | Get a candidate workspace/profile |
+| `GET` | `/candidates/{candidate_id}/history?channel=chat\|research` | Get saved chat or research history |
+| `POST` | `/candidates/{candidate_id}/chat` | Ask a profile-grounded question |
+| `POST` | `/candidates/{candidate_id}/research` | Ask a research question |
+| `POST` | `/candidates/{candidate_id}/email/draft` | Generate an email draft |
+| `POST` | `/candidates/{candidate_id}/email/send` | Send a reviewed email, optionally with an interview invite |
 
-**VS Code:** [.vscode/mcp.json](.vscode/mcp.json) is already configured. Open the file and choose Start above the `recruit-ai` entry, then use the tools in agent mode.
-
-**Other clients (stdio):** run the server as a subprocess.
-
-```json
-{
-  "mcpServers": {
-    "recruit-ai": {
-      "command": "C:/path/to/recruit_ai/.venv/Scripts/python.exe",
-      "args": ["-m", "recruit_ai.app.mcp_server"]
-    }
-  }
-}
-```
-
-**HTTP:** `python -m recruit_ai.app.mcp_server --transport streamable-http --port 8765` serves `http://127.0.0.1:8765/mcp`. There is no authentication, so keep it on localhost.
-
-Emails are real. `send_email_to_candidate` always returns a preview unless `confirm=true`, and always uses the address in the candidate's profile.
-
-## API Endpoints
-
-- `GET /` - Basic health response confirming the API is running.
-- `GET /health` - Simple health check.
-- `POST /search` - Search candidates from resumes.
-- `POST /shortlist` - Add candidates to a role's shortlist (`role_id` required); `GET /shortlist?role_id=` lists it.
-- `GET /roles`, `POST /roles` - List or create roles.
-- `GET /candidates/{candidate_id}` - Fetch a candidate workspace.
-- `POST /candidates/{candidate_id}/chat` - Chat with a candidate profile.
-- `POST /candidates/{candidate_id}/research` - Run research against the candidate profile.
-
-### Search Example
+Example search:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/search \
   -H "Content-Type: application/json" \
-  -d '{"query":"Python backend engineer with data experience", "top_k": 5}'
+  -d '{"query":"Python backend engineer with data experience","top_k":5}'
 ```
 
-### Shortlist Example
+## MCP Server
+
+The [Model Context Protocol](https://modelcontextprotocol.io) server uses the same resumes, database, and environment configuration as the API. It supports stdio by default and streamable HTTP as an alternative.
+
+Available tools:
+
+| Tool | Purpose |
+| --- | --- |
+| `search_candidates` | Hybrid resume search and relevance reranking |
+| `get_candidate_profile` | Extract or retrieve a cached structured profile |
+| `get_resume_text` | Read a candidate's resume text |
+| `list_roles`, `create_role` | List and create hiring roles |
+| `get_role_shortlist`, `shortlist_candidates` | View or update a role-specific shortlist |
+| `get_github_profile`, `get_leetcode_profile`, `get_linkedin_profile` | Retrieve public-profile research; LinkedIn requires `PDL_API_KEY` |
+| `send_email_to_candidate` | Preview and, after explicit approval, send a candidate email; can create a Meet link and Calendar invite |
+
+Prompts: `screen_candidates_for_role`, `schedule_interview`, and `email_candidate`.
+
+Run the MCP server over stdio:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/shortlist \
-  -H "Content-Type: application/json" \
-  -d '{"role_id":1,"candidates":[{"candidate_id":"cand-001","file_name":"alice_smith.pdf"}]}'
+uv run recruit-ai-mcp
 ```
 
-## Notes
+Run it over streamable HTTP:
 
-- The repo currently uses local files for resume data and persistence, so make sure the `data/` directory is writable.
-- If you add new resume documents, rerun your ingestion or search workflow so they are available to the retriever.
-- The database schema is intentionally small and centered on shortlisted candidates and their profile data.
+```bash
+uv run recruit-ai-mcp --transport streamable-http --host 127.0.0.1 --port 8765
+```
+
+The MCP endpoint is `http://127.0.0.1:8765/mcp`. The HTTP transport has no authentication; keep it bound to localhost unless you add an appropriate authenticated deployment layer.
+
+**Email safety:** These actions contact real people. `send_email_to_candidate` returns a preview and sends nothing by default. Show the preview to the user and call it again with `confirm=true` only after the user explicitly approves. It uses the email address in the candidate profile unless the profile has no address.
