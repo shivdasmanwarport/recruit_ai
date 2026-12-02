@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from recruit_ai.app.db.database import init_db
 from recruit_ai.app.logging_config import setup_logging
@@ -25,15 +28,18 @@ app.include_router(candidates_router)
 app.include_router(roles_router)
 
 
-@app.get("/")
-def root():
-    return {
-        "message": "Recruit-AI API is running"
-    }
-
-
 @app.get("/health")
 def health():
     return {
         "status": "healthy"
     }
+
+
+frontend_dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+
+if frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
+else:
+    @app.get("/")
+    def root():
+        return {"message": "Recruit-AI API is running"}

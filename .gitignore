@@ -11,3 +11,4 @@ wheels/
 .env
 src/recruit_ai/data
 data
+frontend/node_modules
