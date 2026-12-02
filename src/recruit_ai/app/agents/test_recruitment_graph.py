@@ -21,13 +21,20 @@ for question in questions:
     print("\n" + "=" * 70)
     print("Question:", question)
 
+    config = {
+        "configurable": {
+            "thread_id": "candidate_16_natalia_session_1"
+        }
+    }
+
     result = recruitment_graph.invoke(
         {
+            "candidate_id": candidate_id,
             "messages": [
                 HumanMessage(content=question)
             ],
-            "candidate_id": candidate_id,
-        }
+        },
+        config=config,
     )
 
     print("Selected Agent:", result["next_agent"])

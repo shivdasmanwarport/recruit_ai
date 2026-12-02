@@ -1,9 +1,12 @@
+import logging
 from pathlib import Path
 
 from langchain_core.documents import Document
 
 from recruit_ai.app.rag.loader import load_resumes
 from recruit_ai.app.rag.normalizer import normalize_text
+
+logger = logging.getLogger(__name__)
 
 
 def create_resume_chunks(
@@ -27,10 +30,7 @@ def create_resume_chunks(
 
         # Skip empty resumes
         if not normalized_text:
-            print(
-                f"Skipping empty resume: "
-                f"{resume['file_name']}"
-            )
+            logger.warning("Skipping empty resume: %s", resume["file_name"])
             continue
 
         document = Document(

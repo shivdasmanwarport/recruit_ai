@@ -1,7 +1,10 @@
+import logging
 from pathlib import Path
 
 from pypdf import PdfReader
 from docx import Document as DocxDocument
+
+logger = logging.getLogger(__name__)
 
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".doc", ".txt"}
@@ -111,10 +114,12 @@ def load_resumes(resume_dir: str) -> list[dict]:
                 "text": text,
             })
 
-            print(f"Loaded: {file_path.name}")
+            logger.info("Loaded resume: %s", file_path.name)
 
         except Exception as e:
-            print(f"Failed to process {file_path.name}: {e}")
+            logger.warning("Failed to process %s: %s", file_path.name, e)
+
+    logger.info("Loaded %d resume(s) from %s", len(resumes), directory)
 
     return resumes
 
