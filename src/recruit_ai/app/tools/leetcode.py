@@ -1,6 +1,10 @@
+import logging
+
 import requests
 
 from langchain_core.tools import tool
+
+logger = logging.getLogger(__name__)
 
 
 LEETCODE_API_URL = "https://leetcode.com/graphql"
@@ -39,6 +43,8 @@ def get_leetcode_user(username: str) -> dict:
     }
     """
 
+    logger.info("Fetching LeetCode profile for %s", username)
+
     response = requests.post(
         LEETCODE_API_URL,
         json={
@@ -57,6 +63,7 @@ def get_leetcode_user(username: str) -> dict:
     user = data.get("data", {}).get("matchedUser")
 
     if not user:
+        logger.warning("LeetCode user not found: %s", username)
         raise ValueError(
             f"LeetCode user not found: {username}"
         )
@@ -76,6 +83,8 @@ def get_leetcode_user(username: str) -> dict:
 
         if difficulty:
             solved[difficulty.lower()] = count
+
+    logger.info("LeetCode profile fetched for %s", username)
 
     return {
         "username": user.get("username"),

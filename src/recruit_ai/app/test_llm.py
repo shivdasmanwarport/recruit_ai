@@ -1,17 +1,6 @@
 
-from langchain_openai import AzureChatOpenAI
-import os
+from recruit_ai.app.llm.client import get_chat_model
 
-from dotenv import load_dotenv
-
-load_dotenv()
-
-llm = AzureChatOpenAI(
-    azure_deployment=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
-    api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-    azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-    api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-    temperature=0,
-)
+llm = get_chat_model()
 
 print(llm.invoke([{"role": "user", "content": "Hello, world!"}]))

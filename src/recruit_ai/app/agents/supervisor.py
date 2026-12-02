@@ -1,22 +1,16 @@
-import os
+import logging
 from typing import Literal
 
-from dotenv import load_dotenv
 from pydantic import BaseModel
-from langchain_openai import AzureChatOpenAI
 from langchain_core.messages import SystemMessage
 from langgraph.graph import MessagesState
 
-load_dotenv()
+from recruit_ai.app.llm.client import get_chat_model
+
+logger = logging.getLogger(__name__)
 
 
-llm = AzureChatOpenAI(
-    azure_deployment=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
-    api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-    azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-    api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-    temperature=0,
-)
+llm = get_chat_model()
 
 
 class SupervisorDecision(BaseModel):
@@ -82,6 +76,7 @@ def supervisor(state: RecruiterState):
     ] + state["messages"]
 
     decision = structured_llm.invoke(messages)
+    logger.info("Supervisor selected %s", decision.next_agent)
 
     return {
         "next_agent": decision.next_agent

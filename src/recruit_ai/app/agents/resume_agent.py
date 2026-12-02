@@ -1,20 +1,14 @@
-import os
 import json
+import logging
 
-from dotenv import load_dotenv
-from langchain_openai import AzureChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
 
-load_dotenv()
+from recruit_ai.app.llm.client import get_chat_model
 
 
-llm = AzureChatOpenAI(
-    azure_deployment=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
-    api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-    azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-    api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-    temperature=0,
-)
+llm = get_chat_model()
+
+logger = logging.getLogger(__name__)
 
 
 SYSTEM_PROMPT = """
@@ -33,6 +27,8 @@ Rules:
 
 
 def resume_agent(candidate_profile: dict, messages: list) -> str:
+    logger.info("Resume agent handling conversation with %d message(s)", len(messages))
+
     context = json.dumps(candidate_profile, indent=2)
 
     prompt_messages = [
@@ -58,5 +54,7 @@ Conversation history:
 
     if not response.content:
         raise ValueError("LLM returned an empty response")
+
+    logger.info("Resume agent produced an answer (%d chars)", len(str(response.content)))
 
     return response.content

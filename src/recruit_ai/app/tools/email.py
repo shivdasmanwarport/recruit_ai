@@ -1,5 +1,7 @@
 from langchain_core.tools import tool
 
+from recruit_ai.app.tools.mailer import deliver_email
+
 
 @tool
 def send_email(
@@ -9,15 +11,7 @@ def send_email(
 ) -> dict:
     """Send an email to a candidate."""
 
-    print("\n" + "=" * 60)
-    print("EMAIL SENT")
-    print("=" * 60)
-
-    print(f"To: {recipient}")
-    print(f"Subject: {subject}")
-    print(f"Body:\n{body}")
-
-    print("=" * 60)
+    deliver_email(recipient, subject, body)
 
     return {
         "status": "sent",

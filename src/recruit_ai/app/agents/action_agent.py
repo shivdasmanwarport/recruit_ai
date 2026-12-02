@@ -1,26 +1,18 @@
-import os
+import logging
 
-from dotenv import load_dotenv
-from langchain_openai import AzureChatOpenAI
 from langchain_core.messages import SystemMessage
 from langgraph.graph import StateGraph, END, MessagesState
 from langgraph.prebuilt import ToolNode
 from langgraph.types import interrupt
 
+from recruit_ai.app.llm.client import get_chat_model
 from recruit_ai.app.tools.email import send_email
 from recruit_ai.app.db.checkpoint import checkpointer
 
+logger = logging.getLogger(__name__)
 
-load_dotenv()
 
-
-llm = AzureChatOpenAI(
-    azure_deployment=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
-    api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-    azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-    api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-    temperature=0,
-)
+llm = get_chat_model()
 
 
 tools = [send_email]
@@ -60,6 +52,7 @@ def action_agent(state: MessagesState):
     ] + state["messages"]
 
     response = llm_with_tools.invoke(messages)
+    logger.info("Action agent requested %d tool call(s)", len(response.tool_calls))
 
     return {
         "messages": [response]
@@ -75,6 +68,7 @@ def execute_action(state: MessagesState):
         return {}
 
     tool_call = tool_calls[0]
+    logger.info("Action pending recruiter approval: %s", tool_call["name"])
 
     approval = interrupt(
         {
@@ -86,6 +80,7 @@ def execute_action(state: MessagesState):
     )
 
     if approval != "approved":
+        logger.info("Action rejected by recruiter: %s", tool_call["name"])
         return {
             "messages": [
                 {
@@ -95,6 +90,8 @@ def execute_action(state: MessagesState):
                 }
             ]
         }
+
+    logger.info("Action approved, executing: %s", tool_call["name"])
 
     return ToolNode(tools).invoke(state)
 tool_node = ToolNode(tools)

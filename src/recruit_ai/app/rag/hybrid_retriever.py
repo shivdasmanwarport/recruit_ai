@@ -1,7 +1,11 @@
+import logging
+
 from rank_bm25 import BM25Okapi
 
 from recruit_ai.app.rag.chunker import create_resume_chunks
 from recruit_ai.app.rag.vectorstore import get_vector_store
+
+logger = logging.getLogger(__name__)
 
 
 class HybridRetriever:
@@ -16,6 +20,7 @@ class HybridRetriever:
         ]
 
         self.bm25 = BM25Okapi(corpus)
+        logger.info("BM25 index built over %d document(s)", len(self.documents))
 
         # Dense retriever
         self.vector_store = get_vector_store()
@@ -57,6 +62,12 @@ class HybridRetriever:
         sparse_results = self.sparse_search(
             query,
             k=sparse_k,
+        )
+
+        logger.info(
+            "Hybrid search: %d dense and %d sparse result(s) before RRF",
+            len(dense_results),
+            len(sparse_results),
         )
 
         return self.rrf(

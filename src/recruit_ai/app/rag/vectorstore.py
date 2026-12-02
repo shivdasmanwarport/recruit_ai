@@ -1,10 +1,16 @@
+import logging
+from pathlib import Path
+
 from langchain_chroma import Chroma
 
 from recruit_ai.app.rag.embeddings import get_embeddings
 from recruit_ai.app.rag.chunker import create_resume_chunks
 
+logger = logging.getLogger(__name__)
 
-PERSIST_DIRECTORY = "data/chroma"
+
+# src/recruit_ai/data/chroma, independent of the process working directory.
+PERSIST_DIRECTORY = str(Path(__file__).resolve().parents[2] / "data" / "chroma")
 COLLECTION_NAME = "candidate_resumes"
 
 
@@ -20,7 +26,7 @@ def ingest_resumes(resume_dir: str):
     documents = create_resume_chunks(resume_dir)
 
     if not documents:
-        print("No resumes found.")
+        logger.warning("No resumes found in %s", resume_dir)
         return
 
     vector_store = get_vector_store()
@@ -36,14 +42,14 @@ def ingest_resumes(resume_dir: str):
         candidate_id = document.metadata["candidate_id"]
 
         if candidate_id in existing_ids:
-            print(f"Skipping existing candidate: {candidate_id}")
+            logger.info("Skipping existing candidate: %s", candidate_id)
             continue
 
         new_documents.append(document)
         new_ids.append(candidate_id)
 
     if not new_documents:
-        print("No new resumes to ingest.")
+        logger.info("No new resumes to ingest")
         return
 
     vector_store.add_documents(
@@ -51,8 +57,11 @@ def ingest_resumes(resume_dir: str):
         ids=new_ids,
     )
 
-    print(f"Added {len(new_documents)} new resumes.")
+    logger.info("Added %d new resume(s) to vector store", len(new_documents))
 
 
 if __name__ == "__main__":
+    from recruit_ai.app.logging_config import setup_logging
+
+    setup_logging()
     ingest_resumes("data/resumes")

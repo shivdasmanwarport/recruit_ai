@@ -1,10 +1,10 @@
 import json
+import logging
 import os
 
-from dotenv import load_dotenv
-from openai import AzureOpenAI
+from recruit_ai.app.llm.client import get_openai_client
 
-load_dotenv()
+logger = logging.getLogger(__name__)
 
 
 PROFILE_PROMPT = """
@@ -41,35 +41,29 @@ Rules:
 """
 
 
-def get_azure_client() -> AzureOpenAI:
-    return AzureOpenAI(
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-    )
-
-
 def extract_profile(resume_text: str) -> dict:
-    client = get_azure_client()
+    logger.info("Extracting profile from resume text (%d chars)", len(resume_text))
 
-    response = client.chat.completions.create(
+    client = get_openai_client()
+
+    response = client.responses.create(
         model=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
-        messages=[
-            {
-                "role": "system",
-                "content": PROFILE_PROMPT,
-            },
-            {
-                "role": "user",
-                "content": resume_text,
-            },
-        ],
-        temperature=0,
+        instructions=PROFILE_PROMPT,
+        input=resume_text,
     )
 
-    content = response.choices[0].message.content
+    content = response.output_text
 
     if not content:
         raise ValueError("LLM returned an empty response")
 
-    return json.loads(content)
+    # Models sometimes wrap the JSON in code fences or add prose around it.
+    start, end = content.find("{"), content.rfind("}")
+
+    if start == -1 or end <= start:
+        raise ValueError("LLM did not return a JSON profile")
+
+    profile = json.loads(content[start : end + 1])
+    logger.info("Profile extracted with %d top-level fields", len(profile))
+
+    return profile

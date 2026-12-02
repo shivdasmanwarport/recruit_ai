@@ -1,3 +1,5 @@
+import logging
+
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import HumanMessage
 
@@ -19,6 +21,8 @@ from recruit_ai.app.services.candidate_workspace import (
     CandidateWorkspaceService,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def get_question(state: RecruiterState) -> str:
     return state["messages"][-1].content
@@ -36,6 +40,8 @@ def run_resume(state: RecruiterState):
         )
 
         question = get_question(state)
+
+        logger.info("Running resume agent for candidate %s", state["candidate_id"])
 
         answer = run_resume_agent(
             candidate_profile=workspace["profile"],
@@ -88,6 +94,8 @@ Recruiter's question:
             }
         )
 
+        logger.info("Research agent finished for candidate %s", state["candidate_id"])
+
         final_message = result["messages"][-1]
 
         return {
@@ -100,6 +108,8 @@ Recruiter's question:
 
 def run_action(state: RecruiterState):
 
+    logger.info("Action agent selected (execution not yet implemented)")
+
     return {
         "messages": [
             {
@@ -111,6 +121,8 @@ def run_action(state: RecruiterState):
 
 
 def route_to_agent(state: RecruiterState):
+
+    logger.info("Routing to %s", state["next_agent"])
 
     return state["next_agent"]
 

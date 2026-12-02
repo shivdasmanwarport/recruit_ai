@@ -1,15 +1,18 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from recruit_ai.app.db.database import SessionLocal
-from recruit_ai.app.db.models import Candidate
+from recruit_ai.app.services import roles as role_service
 
 
 router = APIRouter(
     prefix="/shortlist",
     tags=["Shortlist"],
 )
+logger = logging.getLogger(__name__)
 
 
 def get_db():
@@ -27,7 +30,23 @@ class ShortlistCandidate(BaseModel):
 
 
 class ShortlistRequest(BaseModel):
+    role_id: int
     candidates: list[ShortlistCandidate]
+
+
+@router.get("")
+def get_shortlist(
+    role_id: int,
+    db: Session = Depends(get_db),
+):
+    try:
+        return {
+            "role_id": role_id,
+            "candidates": role_service.get_shortlist(db, role_id),
+        }
+
+    except role_service.RoleNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.post("")
@@ -35,42 +54,12 @@ def shortlist_candidates(
     request: ShortlistRequest,
     db: Session = Depends(get_db),
 ):
-    shortlisted = []
-    already_shortlisted = []
-
-    for candidate in request.candidates:
-
-        existing = (
-            db.query(Candidate)
-            .filter(
-                Candidate.candidate_id
-                == candidate.candidate_id
-            )
-            .first()
+    try:
+        return role_service.add_to_shortlist(
+            db,
+            request.role_id,
+            [c.model_dump() for c in request.candidates],
         )
 
-        if existing:
-            already_shortlisted.append(
-                candidate.candidate_id
-            )
-            continue
-
-        new_candidate = Candidate(
-            candidate_id=candidate.candidate_id,
-            file_name=candidate.file_name,
-            status="shortlisted",
-        )
-
-        db.add(new_candidate)
-
-        shortlisted.append(
-            candidate.candidate_id
-        )
-
-    db.commit()
-
-    return {
-        "shortlisted": shortlisted,
-        "already_shortlisted": already_shortlisted,
-        "count": len(shortlisted),
-    }
+    except role_service.RoleNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
